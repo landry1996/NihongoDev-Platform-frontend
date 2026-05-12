@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
+import { NotificationService } from '../core/services/notification.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -16,6 +17,12 @@ import { AuthService } from '../core/services/auth.service';
             <span class="logo-sub">PLATFORM</span>
           </div>
         </div>
+        <a routerLink="/notifications" class="notif-bell">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="bell-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          @if (unreadCount() > 0) {
+            <span class="notif-badge">{{ unreadCount() }}</span>
+          }
+        </a>
       </div>
 
       <nav class="sidebar-nav">
@@ -87,12 +94,30 @@ import { AuthService } from '../core/services/auth.service';
     .sidebar-header {
       padding: 20px;
       border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
     .logo {
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .notif-bell {
+      position: relative;
+      color: rgba(255,255,255,0.7);
+      transition: color 0.2s;
+      text-decoration: none;
+    }
+    .notif-bell:hover { color: white; }
+    .bell-icon { width: 22px; height: 22px; }
+    .notif-badge {
+      position: absolute; top: -6px; right: -6px;
+      background: #e74c3c; color: white; font-size: 9px; font-weight: 700;
+      width: 16px; height: 16px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
     }
 
     .logo-icon { font-size: 28px; }
@@ -154,7 +179,16 @@ import { AuthService } from '../core/services/auth.service';
     }
   `],
 })
-export class SidebarComponent {
+export class SidebarComponent implements OnInit {
   private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
   user = this.authService.user;
+  unreadCount = signal(0);
+
+  ngOnInit() {
+    this.notificationService.getUnreadCount().subscribe({
+      next: (data) => this.unreadCount.set(data.count),
+      error: () => {}
+    });
+  }
 }

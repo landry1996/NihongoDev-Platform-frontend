@@ -1,7 +1,9 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
+import { ProgressService } from '../../core/services/progress.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { LessonService } from '../../core/services/lesson.service';
+import { UserProgressDto, LearningActivityDto } from '../../core/models';
 
 @Component({
   selector: 'app-dashboard',
@@ -18,33 +20,39 @@ import { environment } from '../../../environments/environment';
 
         <!-- Stats Cards -->
         <div class="stats-row">
-          <div class="stat-card">
-            <div class="stat-icon lessons-icon">
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          @if (loadingStats()) {
+            <div class="stat-card skeleton-card"><div class="skeleton-pulse"></div></div>
+            <div class="stat-card skeleton-card"><div class="skeleton-pulse"></div></div>
+            <div class="stat-card skeleton-card"><div class="skeleton-pulse"></div></div>
+          } @else {
+            <div class="stat-card">
+              <div class="stat-icon lessons-icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">{{ progress()?.lessonsCompleted || 0 }}</span>
+                <span class="stat-label">Lecons</span>
+              </div>
             </div>
-            <div class="stat-info">
-              <span class="stat-value">128</span>
-              <span class="stat-label">Lecons</span>
+            <div class="stat-card">
+              <div class="stat-icon vocab-icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">{{ formatNumber(progress()?.totalXp || 0) }}</span>
+                <span class="stat-label">XP Total</span>
+              </div>
             </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon vocab-icon">
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10"/></svg>
+            <div class="stat-card">
+              <div class="stat-icon score-icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">{{ progress()?.globalScore || 0 }}%</span>
+                <span class="stat-label">Score global</span>
+              </div>
             </div>
-            <div class="stat-info">
-              <span class="stat-value">1 250</span>
-              <span class="stat-label">Vocabulaire</span>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon score-icon">
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-value">87%</span>
-              <span class="stat-label">Score global</span>
-            </div>
-          </div>
+          }
         </div>
 
         <!-- Learning Modules -->
@@ -81,36 +89,35 @@ import { environment } from '../../../environments/environment';
         <div class="bottom-grid">
           <div class="bottom-card">
             <h3 class="bottom-title">Activite recente</h3>
-            <ul class="activity-list">
-              <li class="activity-item">
-                <span class="activity-dot green"></span>
-                <span>Quiz Vocabulaire completé — 92%</span>
-              </li>
-              <li class="activity-item">
-                <span class="activity-dot blue"></span>
-                <span>Lecon Kanji N4 terminee</span>
-              </li>
-              <li class="activity-item">
-                <span class="activity-dot gold"></span>
-                <span>Simulation d'entretien — 78%</span>
-              </li>
-            </ul>
+            @if (loadingActivities()) {
+              <div class="skeleton-lines">
+                <div class="skeleton-line"></div>
+                <div class="skeleton-line"></div>
+                <div class="skeleton-line"></div>
+              </div>
+            } @else {
+              <ul class="activity-list">
+                @for (activity of recentActivities(); track activity.id) {
+                  <li class="activity-item">
+                    <span class="activity-dot" [class]="getActivityDotClass(activity.activityType)"></span>
+                    <span>{{ getActivityLabel(activity) }}</span>
+                  </li>
+                }
+                @if (recentActivities().length === 0) {
+                  <li class="activity-item"><span class="activity-dot blue"></span><span>Aucune activite recente</span></li>
+                }
+              </ul>
+            }
           </div>
           <div class="bottom-card">
             <h3 class="bottom-title">Recommande pour vous</h3>
             <ul class="activity-list">
-              <li class="activity-item">
-                <span class="activity-dot red"></span>
-                <span>Quiz — Kanji N5 revision</span>
-              </li>
-              <li class="activity-item">
-                <span class="activity-dot blue"></span>
-                <span>Lecon — Self Introduction</span>
-              </li>
-              <li class="activity-item">
-                <span class="activity-dot green"></span>
-                <span>Lecon — Politesse au quotidien</span>
-              </li>
+              @for (reco of recommendations(); track reco) {
+                <li class="activity-item">
+                  <span class="activity-dot" [class]="reco.dotClass"></span>
+                  <span>{{ reco.label }}</span>
+                </li>
+              }
             </ul>
           </div>
         </div>
@@ -125,11 +132,13 @@ import { environment } from '../../../environments/environment';
             <svg class="progress-circle" viewBox="0 0 120 120">
               <circle cx="60" cy="60" r="52" fill="none" stroke="#e0e0e0" stroke-width="10"/>
               <circle cx="60" cy="60" r="52" fill="none" stroke="#e74c3c" stroke-width="10"
-                stroke-dasharray="326.7" stroke-dashoffset="42.5" stroke-linecap="round"
+                [attr.stroke-dasharray]="circumference"
+                [attr.stroke-dashoffset]="progressOffset()"
+                stroke-linecap="round"
                 transform="rotate(-90 60 60)"/>
             </svg>
             <div class="progress-value">
-              <span class="progress-percent">87%</span>
+              <span class="progress-percent">{{ progress()?.globalScore || 0 }}%</span>
             </div>
           </div>
           <div class="progress-legend">
@@ -147,7 +156,7 @@ import { environment } from '../../../environments/environment';
             <span>Mai 2025</span>
           </div>
           <div class="calendar-grid">
-            @for (day of calendarDays; track day) {
+            @for (day of calendarDays; track day.num) {
               <div class="calendar-day" [class.active]="day.active" [class.today]="day.today">
                 {{ day.num }}
               </div>
@@ -159,9 +168,18 @@ import { environment } from '../../../environments/environment';
         <div class="streak-card">
           <div class="streak-info">
             <span class="streak-label">Serie actuelle</span>
-            <span class="streak-value">15 <small>jours</small></span>
+            <span class="streak-value">{{ progress()?.currentStreak || 0 }} <small>jours</small></span>
           </div>
           <div class="streak-fire">🔥</div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="notif-card">
+          <h3 class="right-title">Notifications</h3>
+          <div class="notif-count">
+            <span class="notif-badge">{{ unreadNotifCount() }}</span>
+            <span class="notif-text">non lues</span>
+          </div>
         </div>
 
         <!-- A voir -->
@@ -199,6 +217,21 @@ import { environment } from '../../../environments/environment';
       gap: 12px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.04);
     }
+    .skeleton-card { justify-content: center; min-height: 76px; }
+    .skeleton-pulse {
+      width: 60%; height: 20px; background: #f0f0f0; border-radius: 4px;
+      animation: pulse 1.5s infinite;
+    }
+    .skeleton-lines { display: flex; flex-direction: column; gap: 12px; }
+    .skeleton-line {
+      height: 14px; background: #f0f0f0; border-radius: 4px;
+      animation: pulse 1.5s infinite;
+    }
+    .skeleton-line:nth-child(1) { width: 80%; }
+    .skeleton-line:nth-child(2) { width: 65%; }
+    .skeleton-line:nth-child(3) { width: 70%; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
     .stat-icon {
       width: 44px; height: 44px; border-radius: 10px;
       display: flex; align-items: center; justify-content: center;
@@ -259,7 +292,7 @@ import { environment } from '../../../environments/environment';
     /* Right Panel */
     .dashboard-right { display: flex; flex-direction: column; gap: 16px; }
 
-    .progress-card, .calendar-card, .streak-card, .todo-card {
+    .progress-card, .calendar-card, .streak-card, .todo-card, .notif-card {
       background: white; border-radius: 12px; padding: 16px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.04);
     }
@@ -307,6 +340,15 @@ import { environment } from '../../../environments/environment';
     .streak-value small { font-size: 14px; font-weight: 400; }
     .streak-fire { font-size: 36px; }
 
+    .notif-card { display: flex; flex-direction: column; }
+    .notif-count { display: flex; align-items: center; gap: 8px; }
+    .notif-badge {
+      background: #e74c3c; color: white; font-size: 14px; font-weight: 700;
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .notif-text { font-size: 13px; color: #666; }
+
     .todo-list { list-style: none; padding: 0; margin: 0; }
     .todo-list li {
       padding: 8px 0; font-size: 13px; color: #444;
@@ -317,10 +359,26 @@ import { environment } from '../../../environments/environment';
 })
 export class DashboardComponent implements OnInit {
   private authService = inject(AuthService);
-  private http = inject(HttpClient);
+  private progressService = inject(ProgressService);
+  private notificationService = inject(NotificationService);
+  private lessonService = inject(LessonService);
 
   userName = signal('Kouassi');
+  progress = signal<UserProgressDto | null>(null);
+  recentActivities = signal<LearningActivityDto[]>([]);
+  unreadNotifCount = signal(0);
+  loadingStats = signal(true);
+  loadingActivities = signal(true);
+  recommendations = signal<{ label: string; dotClass: string }[]>([
+    { label: 'Quiz — Kanji N5 revision', dotClass: 'red' },
+    { label: 'Lecon — Self Introduction', dotClass: 'blue' },
+    { label: 'Lecon — Politesse au quotidien', dotClass: 'green' },
+  ]);
+
   calendarDays: { num: number; active: boolean; today: boolean }[] = [];
+  circumference = 2 * Math.PI * 52;
+
+  progressOffset = signal(this.circumference);
 
   ngOnInit() {
     const user = this.authService.user();
@@ -328,6 +386,59 @@ export class DashboardComponent implements OnInit {
       this.userName.set(user.firstName);
     }
     this.generateCalendar();
+    this.loadProgress();
+    this.loadActivities();
+    this.loadNotificationCount();
+    this.loadRecommendations();
+  }
+
+  private loadProgress() {
+    this.loadingStats.set(true);
+    this.progressService.getMyProgress().subscribe({
+      next: (data) => {
+        this.progress.set(data);
+        const score = data.globalScore || 0;
+        const offset = this.circumference - (this.circumference * score / 100);
+        this.progressOffset.set(offset);
+        this.loadingStats.set(false);
+      },
+      error: () => this.loadingStats.set(false)
+    });
+  }
+
+  private loadActivities() {
+    this.loadingActivities.set(true);
+    this.progressService.getActivities().subscribe({
+      next: (data) => {
+        this.recentActivities.set(data.slice(0, 5));
+        this.loadingActivities.set(false);
+      },
+      error: () => this.loadingActivities.set(false)
+    });
+  }
+
+  private loadNotificationCount() {
+    this.notificationService.getUnreadCount().subscribe({
+      next: (data) => this.unreadNotifCount.set(data.count),
+      error: () => {}
+    });
+  }
+
+  private loadRecommendations() {
+    this.progressService.getRecommendations().subscribe({
+      next: (data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const colors = ['red', 'blue', 'green', 'gold'];
+          this.recommendations.set(
+            data.slice(0, 4).map((r: string, i: number) => ({
+              label: r,
+              dotClass: colors[i % colors.length]
+            }))
+          );
+        }
+      },
+      error: () => {}
+    });
   }
 
   private generateCalendar() {
@@ -339,5 +450,30 @@ export class DashboardComponent implements OnInit {
         today: i === 12,
       });
     }
+  }
+
+  formatNumber(num: number): string {
+    return num.toLocaleString('fr-FR');
+  }
+
+  getActivityDotClass(type: string): string {
+    const classes: Record<string, string> = {
+      QUIZ: 'green', LESSON: 'blue', INTERVIEW: 'gold',
+      CORRECTION: 'red', VOCABULARY: 'green', CULTURAL: 'blue'
+    };
+    return classes[type] || 'blue';
+  }
+
+  getActivityLabel(activity: LearningActivityDto): string {
+    const labels: Record<string, string> = {
+      QUIZ: 'Quiz termine', LESSON: 'Lecon completee',
+      INTERVIEW: 'Simulation entretien', CORRECTION: 'Correction IA',
+      VOCABULARY: 'Vocabulaire revise', CULTURAL: 'Culture'
+    };
+    const label = labels[activity.activityType] || activity.activityType;
+    if (activity.score !== undefined && activity.score !== null) {
+      return `${label} — ${activity.score}%`;
+    }
+    return label;
   }
 }
