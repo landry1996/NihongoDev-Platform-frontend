@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+body {
+  font-family: 'Noto Sans JP', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #f5f6fa;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --nihongo-red: #c0392b;
+  --nihongo-dark: #1a1a2e;
+  --nihongo-dark-lighter: #2d2d44;
+  --nihongo-accent: #e74c3c;
+  --nihongo-gold: #f39c12;
+  --nihongo-green: #27ae60;
+  --nihongo-blue: #3498db;
+}
+
+* {
+  box-sizing: border-box;
+}
